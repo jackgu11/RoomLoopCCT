@@ -1,6 +1,6 @@
 # RoomLoopCCT
 
-基于 **Everest (`net8.0`)** 开发的《蔚蓝》(Celeste) 练习与数据可视化 Mod（当前版本：**v1.4.6**）。
+基于 **Everest (`net8.0`)** 开发的《蔚蓝》(Celeste) 练习与数据可视化 Mod（当前版本：**v1.5.0**）。
 
 A Celeste (Everest `net8.0`) code mod for fast room-range looping and live Consistency Tracker (CCT) data visualization.
 

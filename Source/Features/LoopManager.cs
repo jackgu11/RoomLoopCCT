@@ -59,8 +59,43 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
         private bool suppressNextEnterTrigger;
         private bool justStartedLoopReset;
         private string lastTrackedChapterUID;
+        private string lastTrackedProfileId = "custom";
+        private string lastTrackedProfileLabel = "CUSTOM";
         private string deferredStartRoom;
         private string deferredChapterUID;
+
+        /// <summary>Non-custom profiles (cp:*, cct:*, saved:*) persist stats across sessions.</summary>
+        public static bool IsPersistentProfile(string profileId) {
+            return !string.IsNullOrEmpty(profileId)
+                   && !string.Equals(profileId, "custom", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public void SaveActiveSessionIfPersistent() {
+            if (IsPersistentProfile(lastTrackedProfileId)
+                && !string.IsNullOrEmpty(lastTrackedChapterUID)
+                && Session.HasAnyData) {
+                Session.SaveToDisk(lastTrackedChapterUID, lastTrackedProfileId, lastTrackedProfileLabel, LastLoopSeconds, BestLoopSeconds);
+            }
+        }
+
+        private bool LoadOrResetSession(string chapterUID, string profileId, string profileLabel) {
+            lastTrackedChapterUID = chapterUID;
+            lastTrackedProfileId = profileId ?? "custom";
+            lastTrackedProfileLabel = profileLabel ?? lastTrackedProfileId;
+            CurrentLoopSeconds = 0f;
+
+            if (IsPersistentProfile(lastTrackedProfileId)
+                && Session.TryLoadFromDisk(chapterUID, lastTrackedProfileId, out var snap)) {
+                LastLoopSeconds = snap.LastLoopSeconds;
+                BestLoopSeconds = snap.BestLoopSeconds;
+                return true;
+            }
+
+            Session.Reset();
+            LastLoopSeconds = 0f;
+            BestLoopSeconds = -1f;
+            return false;
+        }
 
         private bool IsBusy => pendingTeleport || wipeInProgress || teleportExecuting;
 
@@ -80,6 +115,9 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             CurrentLoopSeconds = 0f;
             LastLoopSeconds = 0f;
             BestLoopSeconds = -1f;
+            if (IsPersistentProfile(lastTrackedProfileId) && !string.IsNullOrEmpty(lastTrackedChapterUID)) {
+                LoopSessionTracker.DeleteFromDisk(lastTrackedChapterUID, lastTrackedProfileId);
+            }
             ShowToast(UiText.T("Loop stats reset (#1-1)", "循环统计已重置 (#1-1)"), Color.CornflowerBlue, 1.8f);
         }
 
@@ -117,18 +155,26 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             }
         }
 
-        private void OnLoopActivated(AreaKey area, string startRoom, string toastMsg, Color toastColor) {
-            Session.Reset();
-            CurrentLoopSeconds = 0f;
-            LastLoopSeconds = 0f;
-            BestLoopSeconds = -1f;
+        private void OnLoopActivated(AreaKey area, string profileId, string profileLabel, string startRoom, string toastMsg, Color toastColor) {
+            string uid = CCTDataService.GetChapterUID(area);
+            SaveActiveSessionIfPersistent();
+            bool loaded = LoadOrResetSession(uid, profileId, profileLabel);
             justStartedLoopReset = true;
+
+            if (loaded && Session.HasAnyData) {
+                toastMsg = $"{toastMsg}  [{Session.FormatTag}]";
+            }
 
             ShowToast(toastMsg, toastColor, 2.6f);
 
             if (Settings.AutoTeleportOnLoopSet && !string.IsNullOrEmpty(startRoom)) {
                 TeleportToStartImmediate(area, startRoom);
             }
+        }
+
+        private static bool IsMenuOpenOrPaused(Level level) {
+            // TextMenu is NOT [Tracked] in Monocle, so Tracker.GetEntity<TextMenu>() throws KeyNotFoundException!
+            return level == null || level.Paused || level.Entities.FindFirst<TextMenu>() != null;
         }
 
         public void TeleportToStartImmediate(AreaKey area, string startRoom) {
@@ -142,7 +188,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
                 // CRITICAL: Never call Level.Reload() while paused or while a TextMenu (Mod Options) is open!
                 // Unloading Level destroys the active TextMenu while leaving level.Paused = true (softlock).
                 // Defer until the player closes the menu and resumes gameplay.
-                if (lvl.Paused || lvl.Tracker.GetEntity<TextMenu>() != null) {
+                if (IsMenuOpenOrPaused(lvl)) {
                     deferredStartRoom = startRoom;
                     deferredChapterUID = CCTDataService.GetChapterUID(area);
                     Logger.Log(LogLevel.Info, "RoomLoopCCT", $"Deferred teleport to '{startRoom}' until pause menu closes");
@@ -328,9 +374,10 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             string msg = UiText.T($"Profile: {match.Label}  [{range}]", $"已切换分段: {match.Label}  [{range}]");
 
             if (match.IsValid) {
-                OnLoopActivated(area, match.StartRoom, msg, new Color(115, 220, 255));
+                OnLoopActivated(area, match.Id, match.Label, match.StartRoom, msg, new Color(115, 220, 255));
             } else {
-                Session.Reset();
+                SaveActiveSessionIfPersistent();
+                LoadOrResetSession(uid, match.Id, match.Label);
                 ShowToast(msg, new Color(115, 220, 255));
             }
             Logger.Log(LogLevel.Info, "RoomLoopCCT", $"[{uid}] ActiveProfile = {match.Id} ({range})");
@@ -379,6 +426,11 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             }
 
             cfg.ActiveProfileId = $"saved:{cleanName}";
+            // Carry over current stats into the newly saved named segment and persist immediately
+            lastTrackedChapterUID = uid;
+            lastTrackedProfileId = cfg.ActiveProfileId;
+            lastTrackedProfileLabel = $"SEG: {cleanName}";
+            Session.SaveToDisk(uid, lastTrackedProfileId, lastTrackedProfileLabel, LastLoopSeconds, BestLoopSeconds);
             RoomLoopCCTModule.Instance.SaveSettings();
             ShowToast(UiText.T($"Saved SEG: {cleanName} ({cfg.StartRoom} -> {cfg.EndRoom})", $"已保存分段: {cleanName} ({cfg.StartRoom} -> {cfg.EndRoom})"), new Color(95, 235, 165));
             return true;
@@ -392,6 +444,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
 
             int removed = cfg.SavedSegments.RemoveAll(s => string.Equals(s.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
             if (removed > 0) {
+                LoopSessionTracker.DeleteFromDisk(uid, $"saved:{name.Trim()}");
                 if (string.Equals(cfg.ActiveProfileId, $"saved:{name.Trim()}", StringComparison.OrdinalIgnoreCase)) {
                     cfg.ActiveProfileId = "custom";
                 }
@@ -429,7 +482,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
                     ? UiText.T(" (single-room)", "（单房循环）")
                     : "";
                 string msg = UiText.T($"[2/2] CUSTOM: {cfg.StartRoom} -> {cfg.EndRoom}{note}", $"[2/2] 已设置循环: {cfg.StartRoom} -> {cfg.EndRoom}{note}");
-                OnLoopActivated(area, cfg.StartRoom, msg, new Color(255, 185, 85));
+                OnLoopActivated(area, "custom", "CUSTOM", cfg.StartRoom, msg, new Color(255, 185, 85));
                 Logger.Log(LogLevel.Info, "RoomLoopCCT", $"[{uid}] Picked END = {roomName} (loop: {cfg.StartRoom} -> {cfg.EndRoom})");
             }
         }
@@ -443,9 +496,10 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             IsPickingEnd = string.IsNullOrEmpty(cfg.EndRoom);
             RoomLoopCCTModule.Instance.SaveSettings();
             if (!string.IsNullOrEmpty(cfg.EndRoom)) {
-                OnLoopActivated(area, cfg.StartRoom, UiText.T($"CUSTOM: {cfg.StartRoom} -> {cfg.EndRoom}", $"已设置循环: {cfg.StartRoom} -> {cfg.EndRoom}"), new Color(80, 230, 140));
+                OnLoopActivated(area, "custom", "CUSTOM", cfg.StartRoom, UiText.T($"CUSTOM: {cfg.StartRoom} -> {cfg.EndRoom}", $"已设置循环: {cfg.StartRoom} -> {cfg.EndRoom}"), new Color(80, 230, 140));
             } else {
-                Session.Reset();
+                SaveActiveSessionIfPersistent();
+                LoadOrResetSession(uid, "custom", "CUSTOM");
                 ShowToast(UiText.T($"CUSTOM START: {roomName}", $"起点已设为: {roomName}"), new Color(80, 230, 140));
             }
         }
@@ -459,7 +513,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             IsPickingEnd = false;
             RoomLoopCCTModule.Instance.SaveSettings();
             if (!string.IsNullOrEmpty(cfg.StartRoom)) {
-                OnLoopActivated(area, cfg.StartRoom, UiText.T($"CUSTOM: {cfg.StartRoom} -> {cfg.EndRoom}", $"已设置循环: {cfg.StartRoom} -> {cfg.EndRoom}"), new Color(255, 110, 110));
+                OnLoopActivated(area, "custom", "CUSTOM", cfg.StartRoom, UiText.T($"CUSTOM: {cfg.StartRoom} -> {cfg.EndRoom}", $"已设置循环: {cfg.StartRoom} -> {cfg.EndRoom}"), new Color(255, 110, 110));
             } else {
                 ShowToast(UiText.T($"CUSTOM END: {roomName}", $"终点已设为: {roomName}"), new Color(255, 110, 110));
             }
@@ -473,7 +527,8 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             cfg.ActiveProfileId = "custom";
             IsPickingEnd = false;
             CancelPending();
-            Session.Reset();
+            SaveActiveSessionIfPersistent();
+            LoadOrResetSession(uid, "custom", "CUSTOM");
             RoomLoopCCTModule.Instance.SaveSettings();
             ShowToast(UiText.T("Custom loop cleared", "已清除自定义循环"), Color.Gold);
         }
@@ -483,13 +538,14 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
         public void OnLevelLoaded(Level level, Player.IntroTypes playerIntro, bool isFromLoader) {
             string uid = CCTDataService.GetChapterUID(level.Session.Area);
 
-            // Reset session tracker when entering a different chapter so stats don't bleed across maps
-            if (!string.Equals(lastTrackedChapterUID, uid, StringComparison.OrdinalIgnoreCase)) {
-                lastTrackedChapterUID = uid;
-                Session.Reset();
-                CurrentLoopSeconds = 0f;
-                LastLoopSeconds = 0f;
-                BestLoopSeconds = -1f;
+            // Reload/restore session tracker when entering a different chapter or active profile
+            var activeForLoad = GetActiveProfile(level.Session.Area, out _, out _);
+            string desiredPid = activeForLoad?.Id ?? "custom";
+            string desiredLabel = activeForLoad?.Label ?? "CUSTOM";
+            if (!string.Equals(lastTrackedChapterUID, uid, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(lastTrackedProfileId, desiredPid, StringComparison.OrdinalIgnoreCase)) {
+                SaveActiveSessionIfPersistent();
+                LoadOrResetSession(uid, desiredPid, desiredLabel);
             }
 
             if (suppressNextEnterTrigger) {
@@ -581,6 +637,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
 
                 // Always record deaths in the active chapter session (even if LoopEnabled is temporarily toggled off)
                 Session.RecordDeath(room);
+                SaveActiveSessionIfPersistent();
                 Logger.Log(LogLevel.Info, "RoomLoopCCT", $"[{uid}] Death recorded in '{room}' -> {Session.FormatTag} (deaths={Session.TotalDeaths})");
             }
             CancelPending();
@@ -746,8 +803,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
 
             // Execute any teleport deferred from Mod Options as soon as the pause menu closes
             if (!string.IsNullOrEmpty(deferredStartRoom)
-                && !level.Paused
-                && level.Tracker.GetEntity<TextMenu>() == null
+                && !IsMenuOpenOrPaused(level)
                 && !IsBusy) {
                 string uid = CCTDataService.GetChapterUID(level.Session.Area);
                 string target = deferredStartRoom;
@@ -823,6 +879,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             }
 
             CheckStreakMilestone(streak);
+            SaveActiveSessionIfPersistent();
 
             CCT.EnsureChapterLoaded(level.Session.Area, level.Session.MapData, forceReload: false);
             CCT.MergeLiveInteropAttempts();
@@ -844,7 +901,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
                     if (Engine.Scene != level) return;
 
                     // Safety belt: never reload while a TextMenu / pause overlay is active
-                    if (level.Paused || level.Tracker.GetEntity<TextMenu>() != null) {
+                    if (IsMenuOpenOrPaused(level)) {
                         deferredStartRoom = targetRoom;
                         deferredChapterUID = CCTDataService.GetChapterUID(level.Session.Area);
                         return;

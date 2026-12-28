@@ -1,5 +1,5 @@
 - Name: RoomLoopCCT
-  Version: 1.4.6
+  Version: 1.5.0
   DLL: bin/RoomLoopCCT.dll
   Dependencies:
     - Name: Everest

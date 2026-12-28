@@ -68,6 +68,7 @@ namespace Celeste.Mod.RoomLoopCCT {
         }
 
         private void OnLevelExit(Level level, LevelExit exit, LevelExit.Mode mode, Session session, HiresSnow snow) {
+            Loops.SaveActiveSessionIfPersistent();
             Loops.CancelPending();
             Dashboard.Close();
         }
