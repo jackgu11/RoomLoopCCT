@@ -284,25 +284,30 @@ namespace Celeste.Mod.RoomLoopCCT.UI {
 
             // Mini HUD always prioritizes the active CP / Loop room list for (a/b) and clear rate
             bool hasLoopSlice = loopSlice != null && loopSlice.Count > 0;
+            bool miniUseLoopStats = isLoopMode || (Settings.PreferLoopSessionStats && active != null && active.IsValid);
             var posRooms = hasLoopSlice ? loopSlice : rooms;
             List<RoomViewData> miniStatRooms = rooms;
             string miniScopeLabel = scopeLabel;
             if (hasLoopSlice) {
                 miniScopeLabel = active.Label;
-                if (isLoopMode) {
+                if (miniUseLoopStats) {
                     var names = new List<string>(loopSlice.Count);
                     foreach (var r in loopSlice) names.Add(r.RoomName);
                     miniStatRooms = Loops.Session.BuildViewRooms(names);
                 } else {
                     miniStatRooms = loopSlice;
                 }
+            } else if (miniUseLoopStats) {
+                var names = new List<string>(rooms.Count);
+                foreach (var r in rooms) names.Add(r.RoomName);
+                miniStatRooms = Loops.Session.BuildViewRooms(names);
             }
 
             var summary = CCTDataService.ComputeSummary(miniStatRooms, Settings.RateWindow);
             string curRoom = level.Session.Level;
 
             RoomViewData curData = null;
-            if (isLoopMode) Loops.Session.TryGetRoomView(curRoom, out curData);
+            if (miniUseLoopStats) Loops.Session.TryGetRoomView(curRoom, out curData);
             else CCT.TryGetRoom(curRoom, out curData);
 
             float curRate = curData != null ? curData.GetRate(Settings.RateWindow) : -1f;
@@ -620,9 +625,13 @@ namespace Celeste.Mod.RoomLoopCCT.UI {
             int rows = Math.Min(sourceRooms.Count, maxRows);
             float rowH = Math.Min(32f, (h - padTop - padBot) / Math.Max(1, rows));
             float nameColW = 155f;
-            float cellAreaW = w - nameColW - 36f;
+            float deathColW = 68f;
+            float cellAreaW = w - nameColW - deathColW - 36f;
             float cellGap = 4f;
-            float cellW = Math.Min(48f, (cellAreaW - 19f * cellGap) / 20f);
+            float cellW = Math.Min(48f, Math.Max(6f, (cellAreaW - 19f * cellGap) / 20f));
+
+            // Right-aligned Deaths column header
+            UiText.Draw(UiText.T("Deaths", "死亡"), new Vector2(x + w - 18f, y + 12f), new Vector2(1f, 0f), Vector2.One * 0.27f, new Color(255, 165, 130));
 
             int startRow = 0;
             if (sourceRooms.Count > rows) {
@@ -656,6 +665,9 @@ namespace Celeste.Mod.RoomLoopCCT.UI {
                         Draw.Rect(cx, cy, cellW, ch, new Color(42, 48, 62));
                     }
                 }
+
+                Color deathCol = room.GoldenDeaths == 0 ? new Color(110, 225, 150) : new Color(255, 145, 120);
+                ActiveFont.Draw($"{room.GoldenDeaths}", new Vector2(x + w - 20f, ry + rowH * 0.44f), new Vector2(1f, 0.5f), Vector2.One * 0.27f, deathCol);
             }
         }
 
@@ -746,25 +758,53 @@ namespace Celeste.Mod.RoomLoopCCT.UI {
 
                 if (isLoopMode) {
                     var triesHist = Loops.Session.AttemptsPerCompletedLoop;
-                    UiText.Draw(UiText.T($"Loop History ({triesHist.Count} clears - tries per loop)", $"循环历史（已完成 {triesHist.Count} 次，每次所需尝试数）"),
-                        new Vector2(tx, labelY2), Vector2.Zero, Vector2.One * 0.25f, Color.LightGray * 0.92f);
+                    int curLoopNum = Loops.Session.CurrentLoopNumber;
+                    int curLoopDeaths = Math.Max(0, Loops.Session.CurrentAttemptNumber - 1);
+
+                    // Build recent bars (up to last 15 completed loops + current ongoing loop)
+                    var bars = new List<(int LoopNum, int Deaths, bool Current)>();
+                    int startIdx = Math.Max(0, triesHist.Count - 15);
+                    for (int i = startIdx; i < triesHist.Count; i++) {
+                        bars.Add((i + 1, Math.Max(0, triesHist[i] - 1), false));
+                    }
+                    bars.Add((curLoopNum, curLoopDeaths, true));
+
+                    UiText.Draw(UiText.T(
+                        $"Deaths per Loop ({triesHist.Count} done  |  Current #{curLoopNum}: {curLoopDeaths}d)",
+                        $"每次循环死亡次数（已完成 {triesHist.Count} 次  |  当前 #{curLoopNum}: {curLoopDeaths} 死）"),
+                        new Vector2(tx, labelY2), Vector2.Zero, Vector2.One * 0.24f, Color.LightGray * 0.92f);
                     Draw.Rect(tx, sy, tw, sh, new Color(12, 16, 26) * 0.88f);
                     DrawBorder(tx, sy, tw, sh, Color.White * 0.08f, 1f);
 
-                    if (triesHist.Count >= 2) {
-                        int maxTries = 1;
-                        foreach (int v in triesHist) if (v > maxTries) maxTries = v;
-                        for (int i = 1; i < triesHist.Count; i++) {
-                            float v1 = (float)triesHist[i - 1] / maxTries;
-                            float v2 = (float)triesHist[i] / maxTries;
-                            float x1 = tx + (i - 1) * tw / Math.Max(1, triesHist.Count - 1);
-                            float y1 = sBot - v1 * sH;
-                            float x2 = tx + i * tw / Math.Max(1, triesHist.Count - 1);
-                            float y2 = sBot - v2 * sH;
-                            Draw.Line(x1, y1, x2, y2, new Color(255, 195, 85), 2.5f);
+                    int maxDeaths = 1;
+                    foreach (var b in bars) if (b.Deaths > maxDeaths) maxDeaths = b.Deaths;
+
+                    float barTopPad = 18f;
+                    float barBotPad = 18f;
+                    float usableH = Math.Max(10f, sh - barTopPad - barBotPad);
+                    float slotW = tw / Math.Max(1, bars.Count);
+                    float barW = Math.Clamp(slotW * 0.62f, 8f, 36f);
+
+                    for (int i = 0; i < bars.Count; i++) {
+                        var b = bars[i];
+                        float bx = tx + i * slotW + (slotW - barW) * 0.5f;
+                        float baseY = sy + sh - barBotPad;
+                        float bh = b.Deaths == 0 ? 5f : Math.Max(8f, usableH * b.Deaths / maxDeaths);
+                        float by = baseY - bh;
+
+                        Color bc = b.Deaths == 0
+                            ? new Color(65, 225, 130)
+                            : (b.Deaths <= 2 ? new Color(250, 200, 75) : (b.Deaths <= 5 ? new Color(250, 130, 60) : new Color(240, 75, 85)));
+
+                        if (b.Current) {
+                            Draw.Rect(bx, by, barW, bh, bc * 0.45f);
+                            DrawBorder(bx, by, barW, bh, Color.Cyan, 1.5f);
+                        } else {
+                            Draw.Rect(bx, by, barW, bh, bc * 0.92f);
                         }
-                    } else {
-                        UiText.Draw(UiText.T("Need >= 2 loop clears", "至少完成 2 次循环"), new Vector2(tx + tw * 0.5f, sy + sh * 0.5f), new Vector2(0.5f, 0.5f), Vector2.One * 0.24f, Color.Gray);
+
+                        ActiveFont.Draw($"{b.Deaths}", new Vector2(bx + barW * 0.5f, by - 2f), new Vector2(0.5f, 1f), Vector2.One * 0.21f, b.Current ? Color.Cyan : Color.White);
+                        ActiveFont.Draw($"#{b.LoopNum}", new Vector2(bx + barW * 0.5f, baseY + 2f), new Vector2(0.5f, 0f), Vector2.One * 0.20f, b.Current ? Color.Cyan : Color.LightGray);
                     }
                 } else {
                     var hist = CCT.SessionHistory;

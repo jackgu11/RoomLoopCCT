@@ -58,6 +58,9 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
         private string pendingChapterUID;
         private bool suppressNextEnterTrigger;
         private bool justStartedLoopReset;
+        private string lastTrackedChapterUID;
+        private string deferredStartRoom;
+        private string deferredChapterUID;
 
         private bool IsBusy => pendingTeleport || wipeInProgress || teleportExecuting;
 
@@ -135,6 +138,19 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             if (Engine.Scene is Level lvl && lvl.Session != null) {
                 if (lvl.Session.MapData.Get(startRoom) == null) return;
                 CancelPending();
+
+                // CRITICAL: Never call Level.Reload() while paused or while a TextMenu (Mod Options) is open!
+                // Unloading Level destroys the active TextMenu while leaving level.Paused = true (softlock).
+                // Defer until the player closes the menu and resumes gameplay.
+                if (lvl.Paused || lvl.Tracker.GetEntity<TextMenu>() != null) {
+                    deferredStartRoom = startRoom;
+                    deferredChapterUID = CCTDataService.GetChapterUID(area);
+                    Logger.Log(LogLevel.Info, "RoomLoopCCT", $"Deferred teleport to '{startRoom}' until pause menu closes");
+                    return;
+                }
+
+                deferredStartRoom = null;
+                deferredChapterUID = null;
                 ExecuteTeleport(lvl, startRoom, wipeAfter: false);
                 return;
             }
@@ -145,6 +161,8 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
                     MapData md = AreaData.Get(area)?.Mode[(int)area.Mode]?.MapData;
                     if (md == null || md.Get(startRoom) == null) return;
                     CancelPending();
+                    deferredStartRoom = null;
+                    deferredChapterUID = null;
                     suppressNextEnterTrigger = true;
                     var session = new Session(area) {
                         FirstLevel = false,
@@ -465,6 +483,15 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
         public void OnLevelLoaded(Level level, Player.IntroTypes playerIntro, bool isFromLoader) {
             string uid = CCTDataService.GetChapterUID(level.Session.Area);
 
+            // Reset session tracker when entering a different chapter so stats don't bleed across maps
+            if (!string.Equals(lastTrackedChapterUID, uid, StringComparison.OrdinalIgnoreCase)) {
+                lastTrackedChapterUID = uid;
+                Session.Reset();
+                CurrentLoopSeconds = 0f;
+                LastLoopSeconds = 0f;
+                BestLoopSeconds = -1f;
+            }
+
             if (suppressNextEnterTrigger) {
                 suppressNextEnterTrigger = false;
                 justStartedLoopReset = false;
@@ -544,9 +571,17 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
         }
 
         public void OnPlayerDie(Level level) {
-            string room = level?.Session?.Level;
-            if (level != null && IsLoopReady(level.Session.Area, out _)) {
+            if (level?.Session != null) {
+                string room = level.Session.Level;
+                string uid = CCTDataService.GetChapterUID(level.Session.Area);
+                if (!string.Equals(lastTrackedChapterUID, uid, StringComparison.OrdinalIgnoreCase)) {
+                    lastTrackedChapterUID = uid;
+                    Session.Reset();
+                }
+
+                // Always record deaths in the active chapter session (even if LoopEnabled is temporarily toggled off)
                 Session.RecordDeath(room);
+                Logger.Log(LogLevel.Info, "RoomLoopCCT", $"[{uid}] Death recorded in '{room}' -> {Session.FormatTag} (deaths={Session.TotalDeaths})");
             }
             CancelPending();
         }
@@ -709,6 +744,23 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
 
             if (level == null) return;
 
+            // Execute any teleport deferred from Mod Options as soon as the pause menu closes
+            if (!string.IsNullOrEmpty(deferredStartRoom)
+                && !level.Paused
+                && level.Tracker.GetEntity<TextMenu>() == null
+                && !IsBusy) {
+                string uid = CCTDataService.GetChapterUID(level.Session.Area);
+                string target = deferredStartRoom;
+                string expectedUid = deferredChapterUID;
+                deferredStartRoom = null;
+                deferredChapterUID = null;
+                if (string.Equals(uid, expectedUid, StringComparison.OrdinalIgnoreCase)
+                    && level.Session.MapData.Get(target) != null) {
+                    ExecuteTeleport(level, target, wipeAfter: false);
+                    return;
+                }
+            }
+
             if (teleportCooldown > 0f && !IsBusy) {
                 teleportCooldown = Math.Max(0f, teleportCooldown - Engine.RawDeltaTime);
             }
@@ -790,6 +842,14 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             level.OnEndOfFrame += () => {
                 try {
                     if (Engine.Scene != level) return;
+
+                    // Safety belt: never reload while a TextMenu / pause overlay is active
+                    if (level.Paused || level.Tracker.GetEntity<TextMenu>() != null) {
+                        deferredStartRoom = targetRoom;
+                        deferredChapterUID = CCTDataService.GetChapterUID(level.Session.Area);
+                        return;
+                    }
+
                     // Do NOT require player != null here: Level.Reload() safely spawns Player in targetRoom
                     // even if a heart/cutscene removed or disabled the player entity on that frame.
                     RespawnAtLoopStart(level, targetRoom);

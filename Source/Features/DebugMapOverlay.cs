@@ -62,15 +62,36 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             return val is AreaKey ak ? ak : null;
         }
 
+        private static bool IsKeyJustPressed(Keys key) {
+            if (key == Keys.None) return false;
+            var kb = MInput.Keyboard;
+            return kb.CurrentState.IsKeyDown(key) && !kb.PreviousState.IsKeyDown(key);
+        }
+
         private static bool BindingPressed(ButtonBinding binding, Keys fallback) {
-            if (binding != null && binding.Keys != null && binding.Keys.Count > 0) {
-                if (binding.Pressed) {
-                    binding.ConsumePress();
-                    return true;
+            if (binding != null) {
+                bool hasKeys = binding.Keys != null && binding.Keys.Count > 0;
+                bool hasButtons = binding.Buttons != null && binding.Buttons.Count > 0;
+
+                // Read raw KeyboardState edges directly inside MapEditor so neither
+                // VirtualButton.consumed nor MInput.Disabled can swallow hotkeys.
+                if (hasKeys) {
+                    foreach (var k in binding.Keys) {
+                        if (IsKeyJustPressed(k)) return true;
+                    }
                 }
-                return false;
+                if (hasButtons && MInput.GamePads != null && MInput.GamePads.Length > 0) {
+                    foreach (var b in binding.Buttons) {
+                        if ((int)b != 0 && MInput.GamePads[0].Pressed(b)) return true;
+                    }
+                }
+                if (hasKeys || hasButtons) return false;
             }
-            return fallback != Keys.None && MInput.Keyboard.Pressed(fallback);
+            return IsKeyJustPressed(fallback);
+        }
+
+        private static Vector2 GetMouseWorld(MapEditor self, Camera camera) {
+            return MousePosField != null ? (Vector2)MousePosField.GetValue(self) : Vector2.Zero;
         }
 
         public static string KeyLabel(ButtonBinding binding, string fallback) {
@@ -89,6 +110,7 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             try {
                 MapData mapData = AreaData.Get(area)?.Mode[(int)area.Mode]?.MapData;
                 CCT.ForceRefresh(area, mapData);
+                Logger.Log(LogLevel.Info, "RoomLoopCCT", $"DebugMap opened for '{CCTDataService.GetChapterUID(area)}' (pickKey={KeyLabel(Settings.DebugPickRoomKey, "G")})");
             } catch (Exception ex) {
                 Logger.Log(LogLevel.Warn, "RoomLoopCCT", $"MapEditor ctor CCT refresh error: {ex.Message}");
             }
@@ -102,7 +124,8 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             AreaKey area = areaOpt.Value;
 
             var levels = LevelsField.GetValue(self) as List<LevelTemplate>;
-            Vector2 mouseWorld = (Vector2)MousePosField.GetValue(self);
+            Camera camera = CameraField?.GetValue(null) as Camera;
+            Vector2 mouseWorld = GetMouseWorld(self, camera);
             LevelTemplate hovered = FindHoveredRoom(levels, mouseWorld);
 
             var kb = MInput.Keyboard;
@@ -113,7 +136,8 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
                 if (hovered != null) {
                     Loops.PickRoomSingleButton(area, hovered.Name);
                 } else {
-                    Loops.ShowToast("Hover a room first to pick START/END", Color.Orange, 1.8f);
+                    Logger.Log(LogLevel.Info, "RoomLoopCCT", $"Pick key pressed in '{CCTDataService.GetChapterUID(area)}' but no room hovered at ({mouseWorld.X:0.#}, {mouseWorld.Y:0.#})");
+                    Loops.ShowToast(UiText.T("Hover a room first to pick START/END", "请先将鼠标悬停在房间上再按选择键"), Color.Orange, 1.8f);
                 }
             } else if (noMod && BindingPressed(Settings.ToggleDebugHeatmapKey, Keys.C)) {
                 Settings.ShowDebugMapCCT = !Settings.ShowDebugMapCCT;
@@ -123,11 +147,11 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
                 Loops.CycleProfile(area, -1);
             } else if (noMod && BindingPressed(Settings.NextProfileKey, Keys.OemCloseBrackets)) {
                 Loops.CycleProfile(area, +1);
-            } else if (noMod && kb.Pressed(Keys.L)) {
+            } else if (noMod && IsKeyJustPressed(Keys.L)) {
                 Settings.LoopEnabled = !Settings.LoopEnabled;
                 RoomLoopCCTModule.Instance.SaveSettings();
                 Loops.ShowToast($"Loop: {(Settings.LoopEnabled ? "ON" : "OFF")}", Settings.LoopEnabled ? Color.LightGreen : Color.Orange);
-            } else if (noMod && kb.Pressed(Keys.X)) {
+            } else if (noMod && IsKeyJustPressed(Keys.X)) {
                 Loops.ClearRooms(area);
             }
 
@@ -145,8 +169,8 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
 
             Camera camera = CameraField.GetValue(null) as Camera;
             var levels = LevelsField.GetValue(self) as List<LevelTemplate>;
-            Vector2 mouseWorld = (Vector2)MousePosField.GetValue(self);
             if (camera == null || levels == null) return;
+            Vector2 mouseWorld = GetMouseWorld(self, camera);
 
             var active = Loops.GetActiveProfile(area, out int activeIdx, out var allProfiles);
             string startName = active?.StartRoom;
@@ -322,7 +346,11 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             for (int i = levels.Count - 1; i >= 0; i--) {
                 var t = levels[i];
                 if (t == null || t.Dummy) continue;
-                if (worldPos.X >= t.X && worldPos.X < t.X + t.Width && worldPos.Y >= t.Y && worldPos.Y < t.Y + t.Height) {
+                float minX = Math.Min(t.X, t.X + t.Width);
+                float maxX = Math.Max(t.X, t.X + t.Width);
+                float minY = Math.Min(t.Y, t.Y + t.Height);
+                float maxY = Math.Max(t.Y, t.Y + t.Height);
+                if (worldPos.X >= minX && worldPos.X <= maxX && worldPos.Y >= minY && worldPos.Y <= maxY) {
                     return t;
                 }
             }

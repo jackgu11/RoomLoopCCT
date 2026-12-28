@@ -1,6 +1,6 @@
 # RoomLoopCCT
 
-基于 **Everest (`net8.0`)** 开发的《蔚蓝》(Celeste) 练习与数据可视化 Mod（当前版本：**v1.4.2**）。
+基于 **Everest (`net8.0`)** 开发的《蔚蓝》(Celeste) 练习与数据可视化 Mod（当前版本：**v1.4.6**）。
 
 A Celeste (Everest `net8.0`) code mod for fast room-range looping and live Consistency Tracker (CCT) data visualization.
 
@@ -28,7 +28,7 @@ A Celeste (Everest `net8.0`) code mod for fast room-range looping and live Consi
   - **连续通过提示音效**：达成目标连续通过次数时播放原版 FMOD 音效（`Strawberry / SeedComplete / Secret / Checkpoint / Goldberry`）。
   - **迷你 HUD & 可视化仪表盘 (`F8`)**：
     - 迷你 HUD 支持四角预设、X/Y 百分比滑块、缩放及**暂停/按住 `Alt` 拖拽移动**，调整设置时提供实时预览。
-    - 仪表盘支持 **`F11`** 循环切换 5 种视图模式（完整 / 简洁 / 纯柱状图 / 纯矩阵 / 纯详情）。
+    - 仪表盘新增**每次循环死亡次数柱状图**与尝试矩阵 **`Deaths / 死亡` 列**，支持 **`F11`** 循环切换 5 种视图模式（完整 / 简洁 / 纯柱状图 / 纯矩阵 / 纯详情）。
     - 支持 `Auto` / `English` / `Chinese` 界面语言切换（英文游戏环境下强制中文会自动回退加载内置中文字体）。
     - 支持可调节时间格式（`Auto / Seconds / MinutesSeconds / HoursMinutesSeconds / Hidden`）与 Toast 时长。
 
