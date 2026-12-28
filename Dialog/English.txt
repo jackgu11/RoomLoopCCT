@@ -1,0 +1,114 @@
+# ========== Room Loop & CCT Visualizer (English) ==========
+
+MODOPTIONS_ROOMLOOPCCT_TITLE= Room Loop & CCT Visualizer
+
+MODOPTIONS_ROOMLOOPCCT_UILANGUAGE= UI Display Language
+MODOPTIONS_ROOMLOOPCCT_UILANGUAGE_DESC= Auto (follow game language), English, or Chinese (uses built-in Chinese font if needed).
+
+MODOPTIONS_ROOMLOOPCCT_AUTOTPSET= Auto-Teleport on Loop Set
+MODOPTIONS_ROOMLOOPCCT_AUTOTPSET_DESC= Automatically teleport to the Start room as soon as you set or switch a loop profile.
+
+MODOPTIONS_ROOMLOOPCCT_LOOPSTATSMODE= Use Fresh Loop Stats When Active
+MODOPTIONS_ROOMLOOPCCT_LOOPSTATSMODE_DESC= When a loop is set, regenerate streak, pass rate, bar chart, and attempts from the start of the loop.
+
+MODOPTIONS_ROOMLOOPCCT_STREAKSFX= Streak Milestone Sound
+MODOPTIONS_ROOMLOOPCCT_STREAKSFX_DESC= Play a chime when reaching your configured loop clear streak.
+
+MODOPTIONS_ROOMLOOPCCT_STREAKMILESTONE= Streak Milestone Target
+MODOPTIONS_ROOMLOOPCCT_STREAKMILESTONE_DESC= Number of consecutive loop clears required to trigger the sound (1-50).
+
+MODOPTIONS_ROOMLOOPCCT_STREAKREPEAT= Streak Sound Repeat Mode
+MODOPTIONS_ROOMLOOPCCT_STREAKREPEAT_DESC= EveryMultiple (5, 10, 15...) or ExactOnly (only 5).
+
+MODOPTIONS_ROOMLOOPCCT_STREAKSOUND= Streak Sound Effect
+MODOPTIONS_ROOMLOOPCCT_STREAKSOUND_DESC= Built-in Celeste sound effect: Strawberry / SeedComplete / Secret / Checkpoint / Goldberry.
+
+MODOPTIONS_ROOMLOOPCCT_ENABLED= Loop Enabled
+MODOPTIONS_ROOMLOOPCCT_ENABLED_DESC= Automatically teleport from the End room back to the Start room.
+
+MODOPTIONS_ROOMLOOPCCT_TRIGGERMODE= Trigger Mode
+MODOPTIONS_ROOMLOOPCCT_TRIGGERMODE_DESC= OnEnterEnd: teleport when reaching End. OnLeaveEnd: teleport after clearing End.
+
+MODOPTIONS_ROOMLOOPCCT_DEATHRESPAWN= Death Respawn in Loop
+MODOPTIONS_ROOMLOOPCCT_DEATHRESPAWN_DESC= CurrentRoom: respawn in the current room. StartRoom: teleport back to the loop Start room on death.
+
+MODOPTIONS_ROOMLOOPCCT_TELEPORTDELAY= Teleport Delay (x0.1s)
+MODOPTIONS_ROOMLOOPCCT_TELEPORTDELAY_DESC= Delay before teleporting back to Start (tenths of a second). 0 = instant.
+
+MODOPTIONS_ROOMLOOPCCT_USEWIPE= Screen Wipe on Teleport
+MODOPTIONS_ROOMLOOPCCT_USEWIPE_DESC= Play a brief screen wipe animation when looping back to Start.
+
+MODOPTIONS_ROOMLOOPCCT_TRIGGERONDEBUG= Trigger on Debug Teleport
+MODOPTIONS_ROOMLOOPCCT_TRIGGERONDEBUG_DESC= If off, right-clicking the End room in Debug Map will not immediately teleport you back.
+
+MODOPTIONS_ROOMLOOPCCT_LOOPONHEART= Loop on Crystal Heart (No Exit)
+MODOPTIONS_ROOMLOOPCCT_LOOPONHEART_DESC= When practicing a loop (e.g. final CP), collecting the heart loops back to Start instead of exiting to chapter complete.
+
+MODOPTIONS_ROOMLOOPCCT_ENABLECPS= Auto Checkpoint Loop Profiles
+MODOPTIONS_ROOMLOOPCCT_ENABLECPS_DESC= Automatically generate per-checkpoint loop profiles when a map has checkpoints (from CCT path or MapData).
+
+MODOPTIONS_ROOMLOOPCCT_SHOWTOAST= Show Loop Toast
+MODOPTIONS_ROOMLOOPCCT_SHOWTOAST_DESC= Display a small banner when a loop teleport or toggle triggers.
+
+MODOPTIONS_ROOMLOOPCCT_TOASTDURATION= Toast Duration (x0.1s)
+MODOPTIONS_ROOMLOOPCCT_TOASTDURATION_DESC= How long toast notifications stay visible (0.5s to 10.0s).
+
+MODOPTIONS_ROOMLOOPCCT_TIMEFORMAT= Time Display Format
+MODOPTIONS_ROOMLOOPCCT_TIMEFORMAT_DESC= Auto / Seconds / MinutesSeconds / HoursMinutesSeconds / Hidden.
+
+MODOPTIONS_ROOMLOOPCCT_SHOWMINIHUD= Show Mini CCT HUD
+MODOPTIONS_ROOMLOOPCCT_SHOWMINIHUD_DESC= Compact strip with loop counter, clear rate, and recent attempts. Hold Alt+Drag or Pause+Drag to move it!
+
+MODOPTIONS_ROOMLOOPCCT_MINIHUDANCHOR= Mini HUD Anchor
+MODOPTIONS_ROOMLOOPCCT_MINIHUDANCHOR_DESC= Preset corner or Custom X/Y coordinates (auto-switches to Custom when dragged).
+
+MODOPTIONS_ROOMLOOPCCT_MINIHUDX= Mini HUD X (%)
+MODOPTIONS_ROOMLOOPCCT_MINIHUDX_DESC= Horizontal position (0% left to 100% right) in Custom anchor mode.
+
+MODOPTIONS_ROOMLOOPCCT_MINIHUDY= Mini HUD Y (%)
+MODOPTIONS_ROOMLOOPCCT_MINIHUDY_DESC= Vertical position (0% top to 100% bottom) in Custom anchor mode.
+
+MODOPTIONS_ROOMLOOPCCT_MINIHUDSCALE= Mini HUD Scale (%)
+MODOPTIONS_ROOMLOOPCCT_MINIHUDSCALE_DESC= Resize the compact Mini HUD (60% to 150%).
+
+MODOPTIONS_ROOMLOOPCCT_SHOWDEBUGCCT= Show CCT Heatmap in Debug Map
+MODOPTIONS_ROOMLOOPCCT_SHOWDEBUGCCT_DESC= Color rooms by CCT consistency rate and show percentages in F6 Debug Map.
+
+MODOPTIONS_ROOMLOOPCCT_RATEWINDOW= Consistency Rate Window
+MODOPTIONS_ROOMLOOPCCT_RATEWINDOW_DESC= Choose Last 5, Last 10, Last 20, or All attempts for CCT charts.
+
+MODOPTIONS_ROOMLOOPCCT_SCOPE= Dashboard Room Scope
+MODOPTIONS_ROOMLOOPCCT_SCOPE_DESC= Auto: Range -> CCT Selected Segment -> All Rooms. Or force Range / Segment / All.
+
+MODOPTIONS_ROOMLOOPCCT_VIEWMODE= Dashboard View Mode
+MODOPTIONS_ROOMLOOPCCT_VIEWMODE_DESC= Full / KpiAndBars / BarOnly / MatrixOnly / DetailOnly.
+
+MODOPTIONS_ROOMLOOPCCT_SHOWKPI= Show KPI Cards (Full Mode)
+MODOPTIONS_ROOMLOOPCCT_SHOWMATRIX= Show Attempt Matrix (Full Mode)
+MODOPTIONS_ROOMLOOPCCT_SHOWDETAIL= Show Room Detail & Trend (Full Mode)
+MODOPTIONS_ROOMLOOPCCT_SHOWSESSIONHIST= Show Session History Chart
+
+MODOPTIONS_ROOMLOOPCCT_KEYDEBUGPICK= Debug Map: Pick Start/End (1-Key)
+MODOPTIONS_ROOMLOOPCCT_KEYDEBUGPICK_DESC= 1st press sets CUSTOM Start room; 2nd press sets CUSTOM End room.
+
+MODOPTIONS_ROOMLOOPCCT_KEYMARKCURRENT= In-Game: Pick Current Room (1-Key)
+MODOPTIONS_ROOMLOOPCCT_KEYMARKCURRENT_DESC= Optional hotkey to set current gameplay room as Start then End without opening F6.
+
+MODOPTIONS_ROOMLOOPCCT_KEYDEBUGHEATMAP= Toggle F6 Debug Map Heatmap
+MODOPTIONS_ROOMLOOPCCT_KEYDEBUGHEATMAP_DESC= Toggle CCT consistency coloring on the F6 Debug Map.
+
+MODOPTIONS_ROOMLOOPCCT_KEYPREVPROFILE= Previous Loop Profile
+MODOPTIONS_ROOMLOOPCCT_KEYNEXTPROFILE= Next Loop Profile
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLEDASH= Toggle CCT Dashboard
+MODOPTIONS_ROOMLOOPCCT_KEYCYCLEVIEW= Cycle Chart View Mode
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLELOOP= Toggle Loop Enabled
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLEDEATHRESPAWN= Toggle Death Respawn (Current / Start)
+MODOPTIONS_ROOMLOOPCCT_KEYREFRESH= Refresh CCT Data
+MODOPTIONS_ROOMLOOPCCT_KEYCYCLEWINDOW= Cycle Rate Window
+MODOPTIONS_ROOMLOOPCCT_KEYCYCLESCOPE= Cycle Room Scope (Range/Seg/All)
+MODOPTIONS_ROOMLOOPCCT_KEYCYCLETIME= Cycle Time Display Format
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLEKPI= Toggle KPI Cards
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLEMATRIX= Toggle Attempt Matrix
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLEDETAIL= Toggle Room Detail Panel
+MODOPTIONS_ROOMLOOPCCT_KEYTOGGLEMINIHUD= Toggle Mini HUD
+MODOPTIONS_ROOMLOOPCCT_KEYRESETLOOP= Reset Loop Counter
