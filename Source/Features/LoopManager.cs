@@ -869,12 +869,13 @@ namespace Celeste.Mod.RoomLoopCCT.Features {
             CurrentLoopSeconds = 0f;
 
             if (Settings.ShowLoopToast) {
+                int deathsInLoop = Math.Max(0, triesTaken - 1);
                 string timeText = Settings.TimeFormat == TimeDisplayFormat.Hidden
                     ? ""
                     : $"  ({CCTDataService.FormatSeconds(LastLoopSeconds, Settings.TimeFormat)})";
                 ShowToast(
-                    UiText.T($"LOOP #{doneNum} DONE ({triesTaken} tries) -> {Session.FormatTag}{timeText}",
-                             $"循环 #{doneNum} 完成 ({triesTaken}次尝试) -> {Session.FormatTag}{timeText}"),
+                    UiText.T($"LOOP #{doneNum} DONE ({deathsInLoop} deaths) -> {Session.FormatTag}{timeText}",
+                             $"循环 #{doneNum} 完成 ({deathsInLoop}次死亡) -> {Session.FormatTag}{timeText}"),
                     new Color(90, 235, 165));
             }
 
